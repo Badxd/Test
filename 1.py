@@ -170,6 +170,19 @@ SENDER_EMAILS = {
     "legal.report@protonmail.com": "LegalP@2025",
 }
 
+# ==================== PHONE GENERATOR ====================
+def get_phone():
+    codes = ['1', '91', '44', '86', '7', '81', '49', '33', '55', '61']
+    return f"+{random.choice(codes)}{random.randint(1000000000, 9999999999)}"
+
+
+# ==================== EMAIL GENERATOR ====================
+def get_email():
+    domains = ['gmail.com', 'yahoo.com', 'hotmail.com', 'outlook.com', 'protonmail.com']
+    user = ''.join(random.choices('abcdefghijklmnopqrstuvwxyz0123456789', k=10))
+    return f"{user}@{random.choice(domains)}"
+
+
 # ==================== TELEGRAM RECIPIENT EMAILS ====================
 TELEGRAM_RECIPIENTS = [
     "support@telegram.org",
@@ -808,6 +821,46 @@ def check_proxies(proxies, timeout=8):
     with ThreadPoolExecutor(max_workers=min(32, max(1, len(proxies)))) as ex:
         res = list(ex.map(test, proxies))
     return [p for p in res if p]
+
+
+class Counter:
+    """Thread-safe live counter used by workers and the display thread."""
+    def __init__(self, target_type, target, target_count):
+        self.type = target_type
+        self.target = target
+        try:
+            self.target_count = max(1, int(target_count))
+        except Exception:
+            self.target_count = 1
+        self.success = 0
+        self.failed = 0
+        self.running = True
+        self.start_time = time.time()
+        self._lock = threading.Lock()
+
+    def add_success(self):
+        with self._lock:
+            self.success += 1
+
+    def add_failed(self):
+        with self._lock:
+            self.failed += 1
+
+    def get_stats(self):
+        with self._lock:
+            success = self.success
+            failed = self.failed
+        total = success + failed
+        elapsed = max(time.time() - self.start_time, 0.001)
+        percent = min(100.0, success * 100.0 / self.target_count)
+        return {
+            "success": success,
+            "failed": failed,
+            "total": total,
+            "percent": percent,
+            "speed": total / elapsed,
+            "elapsed": elapsed,
+        }
 
 
 def show_display(counter):
